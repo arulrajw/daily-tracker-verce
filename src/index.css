@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  
+  /* Theme Variables (Fallback / Initial - January) */
+  --theme-gradient: linear-gradient(135deg, #102A43 0%, #155E75 45%, #164E63 70%, #0F172A 100%);
+  --theme-primary: #38BDF8;
+  --theme-primary-rgb: 56, 189, 248;
+  --theme-primary-light: #7DD3FC;
+  --theme-surface: rgba(10, 15, 25, 0.45);
+  --theme-surface-light: rgba(10, 15, 25, 0.65);
+  --theme-border: rgba(255,255,255,0.25);
+  --theme-glow: rgba(56, 189, 248, 0.5);
+  
+  /* Typography & Semantic Hierarchy */
+  --theme-text-primary: #F8FAFC;
+  --theme-heading: #E0F2FE;
+  --theme-accent: #22D3EE;
+  --theme-text-secondary: #7DD3FC;
+  --theme-text-muted: #94A3B8;
+  --theme-highlight: #67E8F9;
+  --theme-chart: #22D3EE;
+  --theme-week1: #38BDF8;
+  --theme-week2: #22D3EE;
+  --theme-week3: #67E8F9;
+  --theme-week4: #60A5FA;
+  --theme-week5: #A5F3FC;
+  --theme-progress: #22D3EE;
+  --theme-calendar: #E0F2FE;
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--theme-text-primary);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  transition: background 400ms ease, background-color 400ms ease, border-color 300ms ease, box-shadow 300ms ease, color 300ms ease;
+}
+
+@keyframes gradientMove {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Global Theme Transitions */
+* {
+  transition-property: background-color, border-color, color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 300ms;
+}
+/* Custom Sleek Scrollbar for Habit Grid and Panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--theme-surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--theme-surface-light);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-border);
+}
+
+/* Smooth Focus & Transitions */
+button, input, select {
+  transition: all 0.15s ease-in-out;
+}
+
+/* Subtle glow animations */
+@keyframes subtle-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.animate-subtle-pulse {
+  animation: subtle-pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
