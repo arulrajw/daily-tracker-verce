@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { Habit, HabitCompletionMap } from '../types/habit';
 import { DailyNotesMap, DailyNote } from '../types/notes';
 import { User } from '../types/auth';
+import { supabase } from '../lib/supabase';
 import {
   generateMonthDays,
   groupDaysByWeeks,
@@ -15,21 +16,12 @@ import {
   calculateMonthOverview,
 } from '../utils/calculations';
 import {
-  loadStoredHabits,
-  saveStoredHabits,
-  loadStoredCompletions,
-  saveStoredCompletions,
-  loadStoredNotes,
-  saveStoredNotes,
   loadStoredTheme,
   saveStoredTheme,
   loadStoredYear,
   saveStoredYear,
   loadStoredMonth,
   saveStoredMonth,
-  clearMonthCompletions,
-  clearAllCompletions,
-  resetToDefaults,
 } from '../utils/storage';
 
 export function useHabitTracker(currentUser: User | null) {
@@ -37,11 +29,13 @@ export function useHabitTracker(currentUser: User | null) {
 
   const [year, setYearState] = useState<number>(() => loadStoredYear());
   const [month, setMonthState] = useState<number>(() => loadStoredMonth());
-  const [habits, setHabitsState] = useState<Habit[]>(() => loadStoredHabits(userId));
-  const [completions, setCompletionsState] = useState<HabitCompletionMap>(() => loadStoredCompletions(userId));
-  const [notes, setNotesState] = useState<DailyNotesMap>(() => loadStoredNotes(userId));
+  const [habits, setHabitsState] = useState<Habit[]>([]);
+  const [completions, setCompletionsState] = useState<HabitCompletionMap>({});
+  const [notes, setNotesState] = useState<DailyNotesMap>({});
   const [selectedThemeId, setSelectedThemeIdState] = useState<string>(() => loadStoredTheme(userId));
   const [selectedWeek, setSelectedWeek] = useState<number | null>(null);
+
+  const [isLoading, setIsLoading] = useState(true);
 
   // Default active simulated day to actual today's date
   const [simulatedTodayDay, setSimulatedTodayDay] = useState<number>(() => {
@@ -49,87 +43,157 @@ export function useHabitTracker(currentUser: User | null) {
     return today.getDate();
   });
 
-  // Shared row hover state
   const [hoveredHabitId, setHoveredHabitId] = useState<string | null>(null);
 
-  // Reload user data when active user changes
+  // Fetch initial data
   useEffect(() => {
-    setHabitsState(loadStoredHabits(userId));
-    setCompletionsState(loadStoredCompletions(userId));
-    setNotesState(loadStoredNotes(userId));
-    setSelectedThemeIdState(loadStoredTheme(userId));
-    setSelectedWeek(null);
+    if (!userId) {
+      setHabitsState([]);
+      setCompletionsState({});
+      setNotesState({});
+      setIsLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    setIsLoading(true);
+
+    const fetchData = async () => {
+      // Fetch habits
+      const { data: habitsData, error: habitsError } = await supabase
+        .from('habits')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('is_archived', false)
+        .order('order', { ascending: true })
+        .order('created_at', { ascending: true });
+
+      if (habitsError) {
+        console.error('Error loading habits:', habitsError);
+      }
+
+      // Format habits
+      const loadedHabits: Habit[] = (habitsData || []).map((h) => ({
+        id: h.id,
+        order: h.order || 0,
+        name: h.name,
+        description: h.description,
+        category: h.category,
+        icon: h.icon,
+        target: h.target_count, // mapping target_count to target in UI
+        active: h.active,
+        createdAt: h.created_at,
+      }));
+
+      // Fetch completions
+      const { data: completionsData, error: compsError } = await supabase
+        .from('habit_completions')
+        .select('*')
+        .eq('user_id', userId);
+
+      if (compsError) {
+        console.error('Error loading completions:', compsError);
+      }
+
+      const loadedCompletions: HabitCompletionMap = {};
+      (completionsData || []).forEach((c) => {
+        if (!loadedCompletions[c.habit_id]) {
+          loadedCompletions[c.habit_id] = {};
+        }
+        loadedCompletions[c.habit_id][c.completed_date] = c.completed;
+      });
+
+      // Fetch notes
+      const { data: notesData, error: notesError } = await supabase
+        .from('daily_notes')
+        .select('*')
+        .eq('user_id', userId);
+
+      if (notesError) {
+        console.error('Error loading notes:', notesError);
+      }
+
+      const loadedNotes: DailyNotesMap = {};
+      (notesData || []).forEach((n) => {
+        loadedNotes[n.date_key] = {
+          dateKey: n.date_key,
+          text: n.text,
+          updatedAt: n.updated_at,
+        };
+      });
+
+      if (isMounted) {
+        setHabitsState(loadedHabits);
+        setCompletionsState(loadedCompletions);
+        setNotesState(loadedNotes);
+        setSelectedThemeIdState(loadStoredTheme(userId));
+        setSelectedWeek(null);
+        setIsLoading(false);
+      }
+    };
+
+    fetchData();
+
+    return () => {
+      isMounted = false;
+    };
   }, [userId]);
 
-  // Synchronize year changes
   const setYear = useCallback((newYear: number) => {
     setYearState(newYear);
     saveStoredYear(newYear);
   }, []);
 
-  // Synchronize month changes
   const setMonth = useCallback((newMonth: number) => {
     setMonthState(newMonth);
     saveStoredMonth(newMonth);
     setSelectedWeek(null);
   }, []);
 
-  // Synchronize theme changes
   const setTheme = useCallback((themeId: string) => {
     setSelectedThemeIdState(themeId);
     saveStoredTheme(themeId, userId);
   }, [userId]);
 
-  // Generate calendar days for the current year & month
   const days = useMemo(() => {
     return generateMonthDays(year, month, simulatedTodayDay);
   }, [year, month, simulatedTodayDay]);
 
-  // Group days into 5 week chunks
   const weekGroups = useMemo(() => {
     return groupDaysByWeeks(days);
   }, [days]);
 
-  // Calculate daily progress for charts
   const dailyProgress = useMemo(() => {
     return calculateDailyProgress(habits, days, completions);
   }, [habits, days, completions]);
 
-  // Calculate weekly progress for bars & cards
   const weeklyProgress = useMemo(() => {
     return calculateWeeklyProgress(habits, weekGroups, completions, days.length);
   }, [habits, weekGroups, completions, days.length]);
 
-  // Calculate habit stats for progress & streaks table
   const habitStats = useMemo(() => {
     return calculateAllHabitsStats(habits, days, completions);
   }, [habits, days, completions]);
 
-  // Calculate top 5 habits
   const topHabits = useMemo(() => {
     return getTopHabits(habitStats);
   }, [habitStats]);
 
-  // Calculate month overview stats (Donut & metrics)
   const monthOverview = useMemo(() => {
     return calculateMonthOverview(habits, days, completions, simulatedTodayDay);
   }, [habits, days, completions, simulatedTodayDay]);
 
-  // Checkbox toggle handler
-  const toggleHabitCompletion = useCallback((habitId: string, dateKey: string) => {
+  const toggleHabitCompletion = useCallback(async (habitId: string, dateKey: string) => {
+    if (!userId) return;
+
+    // Optimistic UI Update
     setCompletionsState((prev: HabitCompletionMap) => {
       const habitComps = { ...(prev[habitId] || {}) };
       const currentVal = Boolean(habitComps[dateKey]);
       habitComps[dateKey] = !currentVal;
 
-      const next = {
-        ...prev,
-        [habitId]: habitComps,
-      };
+      const next = { ...prev, [habitId]: habitComps };
 
-      saveStoredCompletions(next, userId);
-
-      // Celebratory confetti on check
       if (!currentVal) {
         try {
           confetti({
@@ -142,57 +206,102 @@ export function useHabitTracker(currentUser: User | null) {
           });
         } catch {}
       }
-
       return next;
     });
-  }, [userId]);
 
-  // Add new habit handler
-  const addHabit = useCallback((habitData: Omit<Habit, 'id' | 'order'>) => {
-    setHabitsState((prev: Habit[]) => {
-      const newId = `h-${Date.now()}`;
-      const nextHabit: Habit = {
-        ...habitData,
-        id: newId,
-        order: prev.length + 1,
-        active: habitData.active ?? true,
+    const isCurrentlyCompleted = Boolean(completions[habitId]?.[dateKey]);
+
+    if (!isCurrentlyCompleted) {
+      // Upsert to complete
+      const { error } = await supabase.from('habit_completions').upsert({
+        habit_id: habitId,
+        user_id: userId,
+        completed_date: dateKey,
+        completed: true,
+      }, { onConflict: 'habit_id,completed_date' });
+      
+      if (error) console.error('Failed to save completion:', error);
+    } else {
+      // Delete to uncomplete
+      const { error } = await supabase.from('habit_completions')
+        .delete()
+        .eq('habit_id', habitId)
+        .eq('user_id', userId)
+        .eq('completed_date', dateKey);
+
+      if (error) console.error('Failed to remove completion:', error);
+    }
+
+  }, [userId, completions]);
+
+  const addHabit = useCallback(async (habitData: Omit<Habit, 'id' | 'order'>) => {
+    if (!userId) return;
+    
+    // Calculate new order
+    const order = habits.length + 1;
+    
+    const { data, error } = await supabase.from('habits').insert({
+      user_id: userId,
+      name: habitData.name,
+      description: habitData.description,
+      category: habitData.category,
+      icon: habitData.icon,
+      target_count: habitData.target,
+      active: habitData.active ?? true,
+      order: order,
+    }).select().single();
+
+    if (error) {
+      console.error('Failed to add habit:', error);
+      return;
+    }
+
+    if (data) {
+      const newHabit: Habit = {
+        id: data.id,
+        order: data.order,
+        name: data.name,
+        description: data.description,
+        category: data.category,
+        icon: data.icon,
+        target: data.target_count,
+        active: data.active,
+        createdAt: data.created_at,
       };
-      const updated = [...prev, nextHabit];
-      saveStoredHabits(updated, userId);
-      return updated;
-    });
+      setHabitsState((prev: Habit[]) => [...prev, newHabit]);
+    }
+  }, [userId, habits]);
+
+  const updateHabit = useCallback(async (habitId: string, updatedData: Partial<Habit>) => {
+    if (!userId) return;
+
+    // We do an optimistic local update for speed
+    setHabitsState((prev: Habit[]) => prev.map((h) => h.id === habitId ? { ...h, ...updatedData } : h));
+
+    const { error } = await supabase.from('habits').update({
+      name: updatedData.name,
+      description: updatedData.description,
+      category: updatedData.category,
+      icon: updatedData.icon,
+      target_count: updatedData.target,
+      active: updatedData.active,
+      updated_at: new Date().toISOString(),
+    }).eq('id', habitId).eq('user_id', userId);
+
+    if (error) console.error('Failed to update habit:', error);
   }, [userId]);
 
-  // Edit existing habit handler
-  const updateHabit = useCallback((habitId: string, updatedData: Partial<Habit>) => {
-    setHabitsState((prev: Habit[]) => {
-      let targetOrder = updatedData.order;
-      let updated = [...prev];
+  // Bulk update order in Supabase
+  const updateOrderInDb = async (newHabits: Habit[]) => {
+    for (const h of newHabits) {
+      await supabase.from('habits')
+        .update({ order: h.order })
+        .eq('id', h.id)
+        .eq('user_id', userId);
+    }
+  };
 
-      if (targetOrder !== undefined) {
-        const currentIndex = updated.findIndex((h) => h.id === habitId);
-        if (currentIndex !== -1) {
-          const [movedHabit] = updated.splice(currentIndex, 1);
-          const newIndex = Math.max(0, Math.min(updated.length, targetOrder - 1));
-          updated.splice(newIndex, 0, { ...movedHabit, ...updatedData });
-          updated = updated.map((h, idx) => ({ ...h, order: idx + 1 }));
-        }
-      } else {
-        updated = updated.map((h: Habit) => {
-          if (h.id === habitId) {
-            return { ...h, ...updatedData };
-          }
-          return h;
-        });
-      }
-
-      saveStoredHabits(updated, userId);
-      return updated;
-    });
-  }, [userId]);
-
-  // Move habit up
-  const moveHabitUp = useCallback((habitId: string) => {
+  const moveHabitUp = useCallback(async (habitId: string) => {
     setHabitsState((prev: Habit[]) => {
       const index = prev.findIndex((h) => h.id === habitId);
       if (index <= 0) return prev;
@@ -201,13 +310,12 @@ export function useHabitTracker(currentUser: User | null) {
       updated[index] = updated[index - 1];
       updated[index - 1] = temp;
       const reordered = updated.map((h, idx) => ({ ...h, order: idx + 1 }));
-      saveStoredHabits(reordered, userId);
+      updateOrderInDb(reordered);
       return reordered;
     });
   }, [userId]);
 
-  // Move habit down
-  const moveHabitDown = useCallback((habitId: string) => {
+  const moveHabitDown = useCallback(async (habitId: string) => {
     setHabitsState((prev: Habit[]) => {
       const index = prev.findIndex((h) => h.id === habitId);
       if (index === -1 || index >= prev.length - 1) return prev;
@@ -216,13 +324,12 @@ export function useHabitTracker(currentUser: User | null) {
       updated[index] = updated[index + 1];
       updated[index + 1] = temp;
       const reordered = updated.map((h, idx) => ({ ...h, order: idx + 1 }));
-      saveStoredHabits(reordered, userId);
+      updateOrderInDb(reordered);
       return reordered;
     });
   }, [userId]);
 
-  // Reorder habit (drag and drop)
-  const reorderHabits = useCallback((draggedId: string, dropId: string) => {
+  const reorderHabits = useCallback(async (draggedId: string, dropId: string) => {
     setHabitsState((prev: Habit[]) => {
       const draggedIndex = prev.findIndex(h => h.id === draggedId);
       const dropIndex = prev.findIndex(h => h.id === dropId);
@@ -233,32 +340,31 @@ export function useHabitTracker(currentUser: User | null) {
       updated.splice(dropIndex, 0, draggedItem);
       
       const reordered = updated.map((h, idx) => ({ ...h, order: idx + 1 }));
-      saveStoredHabits(reordered, userId);
+      updateOrderInDb(reordered);
       return reordered;
     });
   }, [userId]);
 
-  // Delete habit handler
-  const deleteHabit = useCallback((habitId: string) => {
-    setHabitsState((prev: Habit[]) => {
-      const updated = prev
-        .filter((h: Habit) => h.id !== habitId)
-        .map((h, idx) => ({ ...h, order: idx + 1 }));
-      saveStoredHabits(updated, userId);
-      return updated;
-    });
+  const deleteHabit = useCallback(async (habitId: string) => {
+    if (!userId) return;
 
+    // Optimistic UI Update
+    setHabitsState((prev: Habit[]) => prev.filter((h) => h.id !== habitId).map((h, idx) => ({ ...h, order: idx + 1 })));
     setCompletionsState((prev: HabitCompletionMap) => {
       const next = { ...prev };
       delete next[habitId];
-      saveStoredCompletions(next, userId);
       return next;
     });
+
+    const { error } = await supabase.from('habits').delete().eq('id', habitId).eq('user_id', userId);
+    if (error) console.error('Failed to delete habit:', error);
   }, [userId]);
 
-  // Save or update note for a specific day
-  const saveNote = useCallback((dateKey: string, noteData: Partial<DailyNote>) => {
-    setNotesState((prev) => {
+  const saveNote = useCallback(async (dateKey: string, noteData: Partial<DailyNote>) => {
+    if (!userId) return;
+
+    // Optimistic
+    setNotesState((prev: DailyNotesMap) => {
       const existing = prev[dateKey] || { dateKey, text: '' };
       const updatedNote: DailyNote = {
         ...existing,
@@ -266,44 +372,81 @@ export function useHabitTracker(currentUser: User | null) {
         dateKey,
         updatedAt: new Date().toISOString(),
       };
-      const next = { ...prev, [dateKey]: updatedNote };
-      saveStoredNotes(next, userId);
-      return next;
+      return { ...prev, [dateKey]: updatedNote };
     });
+
+    const { error } = await supabase.from('daily_notes').upsert({
+      user_id: userId,
+      date_key: dateKey,
+      text: noteData.text,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,date_key' });
+
+    if (error) console.error('Failed to save note:', error);
   }, [userId]);
 
-  // Delete note for a specific day
-  const deleteNote = useCallback((dateKey: string) => {
-    setNotesState((prev) => {
+  const deleteNote = useCallback(async (dateKey: string) => {
+    if (!userId) return;
+
+    // Optimistic
+    setNotesState((prev: DailyNotesMap) => {
       const next = { ...prev };
       delete next[dateKey];
-      saveStoredNotes(next, userId);
       return next;
     });
+
+    const { error } = await supabase.from('daily_notes').delete().eq('user_id', userId).eq('date_key', dateKey);
+    if (error) console.error('Failed to delete note:', error);
   }, [userId]);
 
-  // Reset completions only for the current selected month
-  const resetCurrentMonth = useCallback(() => {
+  // Bulk data removals logic updated to Supabase (using RPC or direct match query)
+  const resetCurrentMonth = useCallback(async () => {
+    if (!userId) return;
+    
+    // Find all dateKeys for this month
+    const prefix = `${year}-${month.toString().padStart(2, '0')}`;
+    
     setCompletionsState((prev: HabitCompletionMap) => {
-      return clearMonthCompletions(prev, year, month, userId);
+      const next = { ...prev };
+      Object.keys(next).forEach((habitId) => {
+        Object.keys(next[habitId]).forEach((dateKey) => {
+          if (dateKey.startsWith(prefix)) {
+            delete next[habitId][dateKey];
+          }
+        });
+      });
+      return next;
     });
+
+    // Delete in supabase: we can delete by matching date prefix or just range
+    const startMonth = `${prefix}-01`;
+    const endMonth = `${prefix}-31`;
+    
+    const { error } = await supabase.from('habit_completions')
+      .delete()
+      .eq('user_id', userId)
+      .gte('completed_date', startMonth)
+      .lte('completed_date', endMonth);
+      
+    if (error) console.error('Failed to clear month completions:', error);
+    
     setSelectedWeek(null);
   }, [year, month, userId]);
 
-  // Clear all completions across all months
-  const clearAllData = useCallback(() => {
-    const empty = clearAllCompletions(userId);
-    setCompletionsState(empty);
+  const clearAllData = useCallback(async () => {
+    if (!userId) return;
+    
+    setCompletionsState({});
     setSelectedWeek(null);
+
+    const { error } = await supabase.from('habit_completions').delete().eq('user_id', userId);
+    if (error) console.error('Failed to clear all completions:', error);
   }, [userId]);
 
-  // Reset habits back to default template
-  const resetToTemplateHabits = useCallback(() => {
-    const defaults = resetToDefaults(userId);
-    setHabitsState(defaults.habits);
-    setCompletionsState(defaults.completions);
-    setSelectedWeek(null);
-  }, [userId]);
+  const resetToTemplateHabits = useCallback(async () => {
+    // Left as not implemented for Supabase as it requires inserting templates to DB
+    console.warn('resetToTemplateHabits is disabled for Supabase implementation. Need to define server templates first.');
+  }, []);
 
   return {
     year,
@@ -340,5 +483,6 @@ export function useHabitTracker(currentUser: User | null) {
     resetCurrentMonth,
     clearAllData,
     resetToTemplateHabits,
+    isLoading, // We can expose this if we want to show a spinner on the dashboard
   };
 }

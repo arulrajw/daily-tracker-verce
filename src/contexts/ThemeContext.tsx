@@ -1,35 +1,23 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AppTheme, ThemeMode } from '../types/theme';
-import { THEMES, getAutoSeasonalTheme, applyThemeToDocument } from '../utils/themeManager';
+import { AppTheme } from '../types/theme';
+import { THEMES, getThemeById, applyThemeToDocument } from '../utils/themeManager';
 
 interface ThemeContextType {
   activeTheme: AppTheme;
-  themeMode: ThemeMode;
-  setThemeMode: (mode: ThemeMode) => void;
-  setManualTheme: (themeId: string) => void;
-  setTrackerMonth: (month: number) => void;
+  setTheme: (themeId: string) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('seasonal');
-  const [manualThemeId, setManualThemeId] = useState<string>('january');
-  const [trackerMonth, setTrackerMonthState] = useState<number>(new Date().getMonth() + 1);
-  const [activeTheme, setActiveTheme] = useState<AppTheme>(getAutoSeasonalTheme(new Date().getMonth() + 1));
+  const [activeThemeId, setActiveThemeId] = useState<string>('dark');
+
 
   useEffect(() => {
     try {
-      const savedMode = localStorage.getItem('tracker_theme_mode') as ThemeMode;
       const savedThemeId = localStorage.getItem('tracker_theme_id');
-      if (savedMode === 'manual' || savedMode === 'seasonal') {
-        setThemeModeState(savedMode);
-      }
       if (savedThemeId && THEMES.some(t => t.id === savedThemeId)) {
-        setManualThemeId(savedThemeId);
-      } else if (savedMode === 'manual') {
-        // Fallback to seasonal if the saved manual theme no longer exists
-        setThemeModeState('seasonal');
+        setActiveThemeId(savedThemeId);
       }
     } catch (e) {
       console.warn('Failed to load theme preferences from localStorage');
@@ -37,38 +25,25 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   useEffect(() => {
-    let newTheme: AppTheme;
-    if (themeMode === 'seasonal') {
-      newTheme = getAutoSeasonalTheme(trackerMonth);
-    } else {
-      newTheme = THEMES.find(t => t.id === manualThemeId) || THEMES[0];
-    }
-    setActiveTheme(newTheme);
+    const newTheme = getThemeById(activeThemeId);
     applyThemeToDocument(newTheme);
 
     try {
-      localStorage.setItem('tracker_theme_mode', themeMode);
-      localStorage.setItem('tracker_theme_id', manualThemeId);
+      localStorage.setItem('tracker_theme_id', activeThemeId);
     } catch (e) {
       // Ignore local storage errors
     }
-  }, [themeMode, manualThemeId, trackerMonth]);
+  }, [activeThemeId]);
 
-  const setThemeMode = (mode: ThemeMode) => {
-    setThemeModeState(mode);
+  const setTheme = (themeId: string) => {
+    setActiveThemeId(themeId);
   };
 
-  const setManualTheme = (themeId: string) => {
-    setThemeModeState('manual');
-    setManualThemeId(themeId);
-  };
 
-  const setTrackerMonth = (month: number) => {
-    setTrackerMonthState(month);
-  };
+  const activeTheme = getThemeById(activeThemeId);
 
   return (
-    <ThemeContext.Provider value={{ activeTheme, themeMode, setThemeMode, setManualTheme, setTrackerMonth }}>
+    <ThemeContext.Provider value={{ activeTheme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

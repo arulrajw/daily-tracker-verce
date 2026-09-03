@@ -22,31 +22,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
+  const [isLoading, setIsLoading] = useState(false);
+
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setIsLoading(true);
 
     if (tab === 'login') {
-      const res = loginUser(email, password);
+      const res = await loginUser(email, password);
       if (res.success && res.user) {
         onAuthSuccess(res.user);
         onClose();
       } else {
         setError(res.error || 'Failed to sign in');
+        setIsLoading(false);
       }
     } else {
       if (password !== confirmPassword) {
         setError('Passwords do not match');
+        setIsLoading(false);
         return;
       }
-      const res = registerUser(name, email, password);
+      const res = await registerUser(name, email, password);
       if (res.success && res.user) {
         onAuthSuccess(res.user);
         onClose();
       } else {
         setError(res.error || 'Failed to create account');
+        setIsLoading(false);
       }
     }
   };
@@ -198,10 +204,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Submit Button */}
           <button
             type="submit"
-            className="w-full py-2.5 px-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-theme-text font-mono font-bold text-xs uppercase tracking-wider rounded-lg transition-all shadow-md shadow-cyan-500/25 flex items-center justify-center gap-2 mt-2 active:scale-[0.98]"
+            disabled={isLoading}
+            className="w-full py-2.5 px-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-theme-text font-mono font-bold text-xs uppercase tracking-wider rounded-lg transition-all shadow-md shadow-cyan-500/25 flex items-center justify-center gap-2 mt-2 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span>{tab === 'login' ? 'Sign In to Tracker' : 'Create Free Account'}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span>
+              {isLoading 
+                ? 'Please wait...' 
+                : (tab === 'login' ? 'Sign In to Tracker' : 'Create Free Account')}
+            </span>
+            {!isLoading && <ArrowRight className="w-3.5 h-3.5" />}
           </button>
 
 

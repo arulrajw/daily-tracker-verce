@@ -1,150 +1,89 @@
 import { User } from '../types/auth';
+import { supabase } from '../lib/supabase';
 
-const USERS_STORAGE_KEY = 'habit_tracker_registered_users_v1';
-const ACTIVE_SESSION_KEY = 'habit_tracker_active_session_v1';
+// This is no longer storing in localStorage. We are using Supabase.
+// We keep the API signature similar, just async, to minimize refactoring.
 
-interface StoredUserAccount extends User {
-  passwordHash: string; // Basic client-side encoded hash
-}
-
-function hashPassword(password: string): string {
-  // Simple deterministic client hash for local auth
-  let hash = 0;
-  for (let i = 0; i < password.length; i++) {
-    const char = password.charCodeAt(i);
-    hash = (hash << 5) - hash + char;
-    hash |= 0;
-  }
-  return `h_${Math.abs(hash).toString(36)}_${password.length}`;
-}
-
-export function getRegisteredUsers(): StoredUserAccount[] {
-  try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) {
-    console.error('Failed to load registered users', e);
-  }
-
-  // Default initial demo user
-  const defaultUser: StoredUserAccount = {
-    id: 'user_demo_1',
-    name: 'Champion Athlete',
-    email: 'demo@tracker.com',
-    avatar: '🥋',
-    createdAt: new Date().toISOString(),
-    passwordHash: hashPassword('password123'),
+export async function getActiveSessionUser(): Promise<User | null> {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session) return null;
+  
+  return {
+    id: session.user.id,
+    name: session.user.user_metadata?.name || 'User',
+    email: session.user.email || '',
+    avatar: session.user.user_metadata?.avatar_url || '🥋',
+    createdAt: session.user.created_at,
   };
-
-  try {
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify([defaultUser]));
-  } catch {}
-
-  return [defaultUser];
 }
 
-export function saveRegisteredUsers(users: StoredUserAccount[]): void {
-  try {
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-  } catch (e) {
-    console.error('Failed to save users', e);
-  }
-}
-
-export function getActiveSessionUser(): User | null {
-  try {
-    const raw = localStorage.getItem(ACTIVE_SESSION_KEY);
-    if (raw) {
-      return JSON.parse(raw);
-    }
-  } catch (e) {
-    console.error('Failed to load active session', e);
-  }
-  return null;
-}
-
-export function setActiveSessionUser(user: User | null): void {
-  try {
-    if (user) {
-      localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(user));
-    } else {
-      localStorage.removeItem(ACTIVE_SESSION_KEY);
-    }
-  } catch (e) {
-    console.error('Failed to update active session', e);
-  }
-}
-
-export function registerUser(name: string, email: string, password: string): { success: boolean; user?: User; error?: string } {
+export async function registerUser(name: string, email: string, password: string): Promise<{ success: boolean; user?: User; error?: string }> {
   const trimmedName = name.trim();
   const trimmedEmail = email.trim().toLowerCase();
 
   if (!trimmedName) return { success: false, error: 'Please enter your name' };
   if (!trimmedEmail || !trimmedEmail.includes('@')) return { success: false, error: 'Please enter a valid email address' };
-  if (password.length < 4) return { success: false, error: 'Password must be at least 4 characters' };
-
-  const users = getRegisteredUsers();
-  const exists = users.some((u) => u.email.toLowerCase() === trimmedEmail);
-  if (exists) {
-    return { success: false, error: 'An account with this email already exists. Please sign in.' };
-  }
+  if (password.length < 6) return { success: false, error: 'Password must be at least 6 characters' }; // Supabase requires 6
 
   const avatars = ['🥋', '⚡', '🥊', '🔥', '🏆', '🦁', '🦅', '🎯', '✨'];
   const randomAvatar = avatars[Math.floor(Math.random() * avatars.length)];
 
-  const newUser: StoredUserAccount = {
-    id: `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-    name: trimmedName,
+  const { data, error } = await supabase.auth.signUp({
     email: trimmedEmail,
-    avatar: randomAvatar,
-    createdAt: new Date().toISOString(),
-    passwordHash: hashPassword(password),
-  };
+    password,
+    options: {
+      data: {
+        name: trimmedName,
+        avatar_url: randomAvatar,
+      }
+    }
+  });
 
-  users.push(newUser);
-  saveRegisteredUsers(users);
+  if (error) {
+    return { success: false, error: error.message };
+  }
 
-  const safeUser: User = {
-    id: newUser.id,
-    name: newUser.name,
-    email: newUser.email,
-    avatar: newUser.avatar,
-    createdAt: newUser.createdAt,
-  };
+  if (data.user) {
+    // If you have email confirmation turned on, user might not be able to login immediately
+    const safeUser: User = {
+      id: data.user.id,
+      name: trimmedName,
+      email: trimmedEmail,
+      avatar: randomAvatar,
+      createdAt: data.user.created_at,
+    };
+    return { success: true, user: safeUser };
+  }
 
-  setActiveSessionUser(safeUser);
-  return { success: true, user: safeUser };
+  return { success: false, error: 'Unknown error occurred during registration.' };
 }
 
-export function loginUser(email: string, password: string): { success: boolean; user?: User; error?: string } {
+export async function loginUser(email: string, password: string): Promise<{ success: boolean; user?: User; error?: string }> {
   const trimmedEmail = email.trim().toLowerCase();
-  const users = getRegisteredUsers();
-  const found = users.find((u) => u.email.toLowerCase() === trimmedEmail);
+  
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: trimmedEmail,
+    password,
+  });
 
-  if (!found) {
-    return { success: false, error: 'No account found with this email. Please register.' };
+  if (error) {
+    return { success: false, error: error.message };
   }
 
-  if (found.passwordHash !== hashPassword(password)) {
-    return { success: false, error: 'Incorrect password. Please try again.' };
+  if (data.user) {
+    const safeUser: User = {
+      id: data.user.id,
+      name: data.user.user_metadata?.name || 'User',
+      email: data.user.email || trimmedEmail,
+      avatar: data.user.user_metadata?.avatar_url || '🥋',
+      createdAt: data.user.created_at,
+    };
+    return { success: true, user: safeUser };
   }
 
-  const safeUser: User = {
-    id: found.id,
-    name: found.name,
-    email: found.email,
-    avatar: found.avatar || '🥋',
-    createdAt: found.createdAt,
-  };
-
-  setActiveSessionUser(safeUser);
-  return { success: true, user: safeUser };
+  return { success: false, error: 'Unknown error occurred during login.' };
 }
 
-export function logoutUser(): void {
-  setActiveSessionUser(null);
+export async function logoutUser(): Promise<void> {
+  await supabase.auth.signOut();
 }
-

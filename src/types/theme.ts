@@ -1,4 +1,3 @@
-export type ThemeMode = 'seasonal' | 'manual';
 
 export interface ThemeColors {
   gradient: string;

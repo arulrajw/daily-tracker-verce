@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { supabase } from './lib/supabase';
 import { useHabitTracker } from './hooks/useHabitTracker';
 import { LoginPage } from './components/auth/LoginPage';
 import { TopNavBar } from './components/dashboard/TopNavBar';
@@ -22,8 +23,37 @@ import { useTheme } from './contexts/ThemeContext';
 
 export function App() {
   // Current logged in user session
-  const [currentUser, setCurrentUser] = useState<User | null>(() => getActiveSessionUser());
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  useEffect(() => {
+    // Check active session on mount
+    getActiveSessionUser().then((user) => {
+      setCurrentUser(user);
+      setIsAuthLoading(false);
+    });
+
+    // Listen for auth changes (login/logout/token refresh)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session) {
+        setCurrentUser({
+          id: session.user.id,
+          name: session.user.user_metadata?.name || 'User',
+          email: session.user.email || '',
+          avatar: session.user.user_metadata?.avatar_url || '🥋',
+          createdAt: session.user.created_at,
+        });
+      } else {
+        setCurrentUser(null);
+      }
+      setIsAuthLoading(false);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const {
     year,
@@ -58,6 +88,7 @@ export function App() {
     resetCurrentMonth,
     clearAllData,
     resetToTemplateHabits,
+    isLoading, // Destructured
   } = useHabitTracker(currentUser);
 
   // Modal States
@@ -65,27 +96,41 @@ export function App() {
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [selectedNoteDay, setSelectedNoteDay] = useState<number | null>(null);
-  const { setTrackerMonth } = useTheme();
-
-  useEffect(() => {
-    setTrackerMonth(month);
-  }, [month, setTrackerMonth]);
 
   // Auth Handlers
   const handleAuthSuccess = (user: User) => {
     setCurrentUser(user);
+    const today = new Date();
+    setMonth(today.getMonth() + 1);
+    setYear(today.getFullYear());
   };
 
-  const handleLogout = () => {
-    logoutUser();
+  const handleLogout = async () => {
+    await logoutUser();
     setCurrentUser(null);
   };
 
   // =========================================================================
   // AUTH GATE: If user is not logged in, show dedicated Full-Page Login Screen
   // =========================================================================
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-cyan-500"></div>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return <LoginPage onAuthSuccess={handleAuthSuccess} />;
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-theme-surface flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-theme-primary"></div>
+      </div>
+    );
   }
 
   // Completed habits count for selected note day

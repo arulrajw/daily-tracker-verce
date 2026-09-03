@@ -179,7 +179,7 @@ export const UnifiedHabitTrackerBoard: React.FC<UnifiedHabitTrackerBoardProps> =
               {/* Sub-header 2: Day Names & Numbers */}
               <div className="flex bg-theme-bgSecondary flex-1">
                 {days.map((day) => {
-                  const weekColor = WEEK_COLORS[`week${day.weekNumber}` as any];
+                  const weekColor = WEEK_COLORS[`week${day.weekNumber}` as keyof typeof WEEK_COLORS];
                   const isSimulatedToday = day.dayNumber === simulatedTodayDay;
                   const dayHasNote = Boolean(notes[day.dateKey]?.text?.trim());
 
@@ -336,7 +336,7 @@ export const UnifiedHabitTrackerBoard: React.FC<UnifiedHabitTrackerBoardProps> =
                   <div className="flex items-center flex-1 min-w-fit">
                     {days.map((day) => {
                       const isChecked = Boolean(completions[habit.id]?.[day.dateKey]);
-                      const weekColor = WEEK_COLORS[`week${day.weekNumber}` as any];
+                      const weekColor = WEEK_COLORS[`week${day.weekNumber}` as keyof typeof WEEK_COLORS];
                       const isSimulatedToday = day.dayNumber === simulatedTodayDay;
 
                       return (

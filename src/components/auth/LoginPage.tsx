@@ -31,27 +31,33 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthSuccess }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setIsLoading(true);
 
     if (tab === 'login') {
-      const res = loginUser(email, password);
+      const res = await loginUser(email, password);
       if (res.success && res.user) {
         onAuthSuccess(res.user);
       } else {
         setError(res.error || 'Invalid credentials. Please try again.');
+        setIsLoading(false);
       }
     } else {
       if (password !== confirmPassword) {
         setError('Passwords do not match');
+        setIsLoading(false);
         return;
       }
-      const res = registerUser(name, email, password);
+      const res = await registerUser(name, email, password);
       if (res.success && res.user) {
         onAuthSuccess(res.user);
       } else {
         setError(res.error || 'Failed to create account');
+        setIsLoading(false);
       }
     }
   };
@@ -282,10 +288,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthSuccess }) => {
             {/* Submit Button */}
             <button
               type="submit"
-              className="w-full py-3 px-4 bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-theme-text font-mono font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2 pt-3 active:scale-[0.98]"
+              disabled={isLoading}
+              className="w-full py-3 px-4 bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-theme-text font-mono font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2 pt-3 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <span>{tab === 'login' ? 'Enter Tracker Dashboard' : 'Create Account & Enter'}</span>
-              <ArrowRight className="w-4 h-4" />
+              <span>
+                {isLoading 
+                  ? 'Please wait...' 
+                  : (tab === 'login' ? 'Enter Tracker Dashboard' : 'Create Account & Enter')}
+              </span>
+              {!isLoading && <ArrowRight className="w-4 h-4" />}
             </button>
 
 
