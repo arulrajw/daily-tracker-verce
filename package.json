@@ -12,9 +12,11 @@
     "@supabase/supabase-js": "^2.114.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
+    "i18next": "^26.4.2",
     "lucide-react": "^0.475.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-i18next": "^17.0.13",
     "recharts": "^2.15.1",
     "tailwind-merge": "^3.0.2"
   },

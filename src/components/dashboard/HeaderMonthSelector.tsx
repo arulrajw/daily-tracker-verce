@@ -4,6 +4,7 @@ import { MONTH_NAMES } from '../../utils/dates';
 import { useTheme } from '../../contexts/ThemeContext';
 import { ALLOWED_YEARS } from '../../utils/storage';
 import { THEMES } from '../../utils/themeManager';
+import { useTranslation } from 'react-i18next';
 
 interface HeaderMonthSelectorProps {
   year: number;
@@ -22,8 +23,9 @@ export const HeaderMonthSelector: React.FC<HeaderMonthSelectorProps> = ({
   onReset,
   onOpenAddModal,
 }) => {
+  const { t } = useTranslation();
   const { activeTheme } = useTheme();
-  const currentMonthName = MONTH_NAMES[month - 1].toUpperCase();
+  const currentMonthName = MONTH_NAMES[month - 1];
 
   const now = new Date();
   const actualYear = now.getFullYear();
@@ -81,7 +83,7 @@ export const HeaderMonthSelector: React.FC<HeaderMonthSelectorProps> = ({
               className="text-4xl sm:text-[42px] leading-none font-black font-display tracking-tight drop-shadow-[0_0_15px_rgba(255,255,255,0.3)] transition-colors"
               style={{ color: 'var(--theme-week1)', textShadow: '0 0 20px var(--theme-week1)' }}
             >
-              {currentMonthName.toUpperCase()}
+              {t(`months.${currentMonthName.toLowerCase()}`).toUpperCase()}
             </h1>
             <h2 
               className="text-3xl sm:text-4xl font-bold font-display opacity-90 transition-colors"
@@ -104,7 +106,7 @@ export const HeaderMonthSelector: React.FC<HeaderMonthSelectorProps> = ({
           {/* Subtitle & Season Theme Tag */}
           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
             <p className="text-[11px] font-semibold tracking-[2px] text-theme-muted uppercase font-mono">
-              HABIT TRACKER
+              {t('dashboard.habit_tracker')}
             </p>
             <span
               className="text-[10px] font-mono px-2 py-0.5 rounded-full flex items-center gap-1 border transition-all bg-theme-primary/10 text-theme-primary border-theme-primary/30"
@@ -144,7 +146,7 @@ export const HeaderMonthSelector: React.FC<HeaderMonthSelectorProps> = ({
         {/* YEAR selector (2026 to 2028) */}
         <div className="bg-theme-cardElevated border border-theme-borderLight rounded-lg px-2.5 py-1.5 flex items-center justify-between">
           <span className="text-[10px] font-bold uppercase tracking-wider text-theme-textMuted font-mono">
-            YEAR
+            {t('dashboard.year')}
           </span>
           <div className="relative">
             <select
@@ -166,7 +168,7 @@ export const HeaderMonthSelector: React.FC<HeaderMonthSelectorProps> = ({
         {/* MONTH selector */}
         <div className="bg-theme-cardElevated border border-theme-borderLight rounded-lg px-2.5 py-1.5 flex items-center justify-between">
           <span className="text-[10px] font-bold uppercase tracking-wider text-theme-textMuted font-mono">
-            MONTH
+            {t('dashboard.month')}
           </span>
           <div className="relative">
             <select
@@ -184,7 +186,7 @@ export const HeaderMonthSelector: React.FC<HeaderMonthSelectorProps> = ({
                     className="bg-theme-card"
                     style={{ color: themeForMonth ? themeForMonth.colors.accent : 'var(--theme-text-primary)' }}
                   >
-                    {name}
+                    {t(`months.${name.toLowerCase()}`)}
                   </option>
                 );
               })}
@@ -202,7 +204,7 @@ export const HeaderMonthSelector: React.FC<HeaderMonthSelectorProps> = ({
           className="w-full bg-theme-cardElevated hover:bg-theme-cardHover border border-theme-borderLight hover:border-theme-border text-theme-text font-mono font-bold text-xs py-2 px-3 rounded-lg uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
         >
           <RotateCcw className="w-3 h-3 text-theme-textMuted" />
-          <span>RESET</span>
+          <span>{t('dashboard.reset')}</span>
         </button>
 
         <button
@@ -211,7 +213,7 @@ export const HeaderMonthSelector: React.FC<HeaderMonthSelectorProps> = ({
           className="w-full bg-theme-cardElevated hover:bg-theme-primary/10 text-theme-primary hover:text-theme-accent border border-theme-primary/40 hover:border-theme-primary font-mono font-bold text-xs py-2 px-3 rounded-lg uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>HABIT</span>
+          <span>{t('dashboard.habit', 'HABIT')}</span>
         </button>
       </div>
     </div>

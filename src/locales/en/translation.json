@@ -1,0 +1,64 @@
+{
+  "app": {
+    "title": "DAILY TRACKER",
+    "pro": "PRO",
+    "subtitle": "Global Multi-User Daily Habit & Training Dashboard"
+  },
+  "nav": {
+    "language": "Language",
+    "theme": "Theme",
+    "login": "Login",
+    "logout": "Logout",
+    "account": "Account"
+  },
+  "dashboard": {
+    "daily_overview": "DAILY OVERVIEW",
+    "done": "DONE",
+    "pending": "PENDING",
+    "goal": "GOAL",
+    "daily_progress": "DAILY PROGRESS",
+    "todays_progress": "TODAY'S PROGRESS",
+    "completed": "COMPLETED",
+    "top_5": "TOP 5 DAILY HABITS",
+    "week": "WEEK",
+    "habit_tracker": "HABIT TRACKER",
+    "year": "YEAR",
+    "month": "MONTH",
+    "reset": "RESET",
+    "add_habit": "+ HABIT",
+    "daily_habits": "DAILY HABITS",
+    "active": "ACTIVE",
+    "progress": "PROGRESS",
+    "progress_streaks": "PROGRESS & STREAKS",
+    "count": "COUNT",
+    "streak": "STREAK",
+    "no_habits": "No habits active yet"
+  },
+  "days": {
+    "mon": "MON",
+    "tue": "TUE",
+    "wed": "WED",
+    "thu": "THU",
+    "fri": "FRI",
+    "sat": "SAT",
+    "sun": "SUN"
+  },
+  "months": {
+    "january": "January",
+    "february": "February",
+    "march": "March",
+    "april": "April",
+    "may": "May",
+    "june": "June",
+    "july": "July",
+    "august": "August",
+    "september": "September",
+    "october": "October",
+    "november": "November",
+    "december": "December"
+  },
+  "auth": {
+    "login": "Login",
+    "logout": "Logout"
+  }
+}

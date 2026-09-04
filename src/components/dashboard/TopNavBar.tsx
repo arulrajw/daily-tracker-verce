@@ -2,7 +2,9 @@ import React from 'react';
 import { Sparkles, Calendar, Activity, CheckCircle } from 'lucide-react';
 import { UserMenu } from '../auth/UserMenu';
 import { ThemeSelector } from '../ui/ThemeSelector';
+import { LanguageSelector } from '../ui/LanguageSelector';
 import { User } from '../../types/auth';
+import { useTranslation } from 'react-i18next';
 
 interface TopNavBarProps {
   currentUser: User | null;
@@ -15,6 +17,8 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
   onOpenAuth,
   onLogout,
 }) => {
+  const { t } = useTranslation();
+
   return (
     <header 
       className="bg-theme-card/80 backdrop-blur-lg border rounded-xl px-4 py-2.5 flex items-center justify-between relative z-50 transition-all duration-300"
@@ -34,20 +38,23 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
               className="font-sans font-black text-sm uppercase tracking-wider"
               style={{ color: 'var(--theme-primary)', textShadow: '0 0 10px var(--theme-primary)' }}
             >
-              DAILY TRACKER
+              {t('app.title')}
             </span>
             <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 bg-theme-primary/10 text-theme-primary border border-theme-primary/30 rounded uppercase">
-              PRO
+              {t('app.pro')}
             </span>
           </div>
           <p className="text-[10px] text-theme-textMuted font-mono hidden sm:block">
-            Global Multi-User Daily Habit & Training Dashboard
+            {t('app.subtitle')}
           </p>
         </div>
       </div>
 
-      {/* Right Controls: Theme Selector + User Menu */}
+      {/* Right Controls: Theme Selector + Language Selector + User Menu */}
       <div className="flex items-center gap-2.5">
+        {/* Language Selector */}
+        <LanguageSelector />
+
         {/* Visual Theme Selector */}
         <ThemeSelector />
 

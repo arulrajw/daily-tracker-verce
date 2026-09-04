@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckSquare } from 'lucide-react';
 import { MonthOverviewStats } from '../../types/habit';
 import { CustomDonut } from '../ui/CustomDonut';
+import { useTranslation } from 'react-i18next';
 
 interface TodayProgressProps {
   stats: MonthOverviewStats;
@@ -12,6 +13,7 @@ export const TodayProgress: React.FC<TodayProgressProps> = ({
   stats,
   todayDayNumber,
 }) => {
+  const { t } = useTranslation();
   return (
     <div 
       className="bg-theme-card border rounded-xl p-4 sm:p-5 flex flex-col justify-between h-full min-h-[160px] transition-all duration-300"
@@ -30,7 +32,7 @@ export const TodayProgress: React.FC<TodayProgressProps> = ({
           className="text-sm sm:text-base font-bold uppercase tracking-[2px] font-display transition-colors drop-shadow-sm"
           style={{ color: 'var(--theme-week4)', textShadow: '0 0 10px var(--theme-week4)' }}
         >
-          TODAY'S PROGRESS
+          {t('dashboard.todays_progress')}
         </h2>
       </div>
 
@@ -44,7 +46,7 @@ export const TodayProgress: React.FC<TodayProgressProps> = ({
               {stats.todayCompletedCount}
             </span>
             <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-theme-textMuted font-mono">
-              COMPLETED
+              {t('dashboard.completed')}
             </span>
           </div>
 
@@ -54,7 +56,7 @@ export const TodayProgress: React.FC<TodayProgressProps> = ({
               {stats.todayTotalCount}
             </span>
             <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-theme-textMuted font-mono">
-              GOAL
+              {t('dashboard.goal')}
             </span>
           </div>
         </div>

@@ -1,12 +1,14 @@
 import React from 'react';
 import { Star } from 'lucide-react';
 import { HabitStats } from '../../types/habit';
+import { useTranslation } from 'react-i18next';
 
 interface TopHabitsProps {
   topHabits: HabitStats[];
 }
 
 export const TopHabits: React.FC<TopHabitsProps> = ({ topHabits }) => {
+  const { t } = useTranslation();
   return (
     <div 
       className="bg-theme-card border rounded-xl p-4 sm:p-5 flex flex-col justify-between h-full min-h-[160px] transition-all duration-300"
@@ -25,7 +27,7 @@ export const TopHabits: React.FC<TopHabitsProps> = ({ topHabits }) => {
           className="text-sm sm:text-base font-bold uppercase tracking-[2px] font-display transition-colors drop-shadow-sm"
           style={{ color: 'var(--theme-accent)', textShadow: '0 0 10px var(--theme-accent)' }}
         >
-          TOP 5 DAILY HABITS
+          {t('dashboard.top_5')}
         </h2>
         <Star 
           className="w-3.5 h-3.5 transition-colors" 
@@ -69,7 +71,7 @@ export const TopHabits: React.FC<TopHabitsProps> = ({ topHabits }) => {
 
         {topHabits.length === 0 && (
           <div className="text-center py-4 text-xs text-theme-textMuted font-mono">
-            No habits active yet
+            {t('dashboard.no_habits', 'No habits active yet')}
           </div>
         )}
       </div>

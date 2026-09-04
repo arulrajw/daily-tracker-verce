@@ -9,6 +9,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { DailyProgressData } from '../../types/habit';
+import { useTranslation } from 'react-i18next';
 
 interface DailyProgressChartProps {
   data: DailyProgressData[];
@@ -37,6 +38,7 @@ const CustomizedDotLabel = (props: any) => {
 
 // Custom Tooltip for dark analytics theme
 const CustomTooltip = ({ active, payload }: any) => {
+  const { t } = useTranslation();
   if (active && payload && payload.length) {
     const item: DailyProgressData = payload[0].payload;
     return (
@@ -67,6 +69,7 @@ export const DailyProgressChart: React.FC<DailyProgressChartProps> = ({
   data,
   onDayClick,
 }) => {
+  const { t } = useTranslation();
   return (
     <div 
       className="bg-theme-card border rounded-xl p-4 sm:p-5 flex flex-col justify-between h-full min-h-[180px] transition-all duration-300"
@@ -81,7 +84,7 @@ export const DailyProgressChart: React.FC<DailyProgressChartProps> = ({
           className="text-sm sm:text-base font-bold uppercase tracking-[2px] font-display text-center w-full transition-colors drop-shadow-sm"
           style={{ color: 'var(--theme-week2)', textShadow: '0 0 10px var(--theme-week2)' }}
         >
-          DAILY PROGRESS
+          {t('dashboard.daily_progress')}
         </h2>
       </div>
 
